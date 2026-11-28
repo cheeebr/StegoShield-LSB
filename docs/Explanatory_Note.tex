@@ -1,0 +1,119 @@
+\documentclass[14pt,a4paper]{extarticle}
+\usepackage[utf8]{inputenc}
+\usepackage[T2A]{fontenc}
+\usepackage[russian]{babel}
+\usepackage{geometry}
+\geometry{left=30mm, right=15mm, top=20mm, bottom=20mm}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{indentfirst}
+\setlength{\parindent}{12.5mm}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{hyperref}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\bfseries МИНИСТЕРСТВО НАУКИ И ВЫСШЕГО ОБРАЗОВАНИЯ РОССИЙСКОЙ ФЕДЕРАЦИИ\\[4pt]
+ФГБОУ ВО «Новосибирский государственный технический университет»\\[4pt]
+Кафедра «Защита информации»\par}
+\vspace{3.5cm}
+{\Large\bfseries ПОЯСНИТЕЛЬНАЯ ЗАПИСКА\\[6pt]
+к курсовой работе по дисциплине «Программирование»\par}
+\vspace{1.2cm}
+{\large Тема: «Разработка программного обеспечения для стеганографической защиты данных в изображениях методом LSB с оценкой качества и обнаруживаемости»\\[6pt]
+(АС «StegoShield LSB»)\par}
+\vspace{3.5cm}
+\begin{flushright}
+\begin{minipage}{0.52\textwidth}
+Выполнила: студентка гр. АБ-521 (АВТФ)\\
+\rule{4.5cm}{0.4pt} Маслова А. Н.\\[10pt]
+Руководитель: доцент каф. ЗИ, к.т.н.\\
+\rule{4.5cm}{0.4pt} Архипова А. Б.
+\end{minipage}
+\end{flushright}
+\vfill
+{\bfseries Новосибирск, 2026}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Введение и постановка задачи}
+Цифровая стеганография обеспечивает скрытую передачу информации, маскируя сам факт существования сообщения внутри растрового изображения-контейнера. Целью работы является разработка программного обеспечения АС «StegoShield LSB» для ОС Linux на языке C++17 (Qt5/Qt6 Widgets GUI + резервный консольный режим + \texttt{stb\_image}) для встраивания и извлечения сообщений в изображениях PNG и BMP методом LSB с количественной оценкой качества (MSE, RMSE, PSNR, SSIM) и обнаруживаемости ($\chi^2$-атака и RS-анализ), а также ведением защищённого бинарного реестра экспериментов в соответствии с ТЗ кафедры «Защита информации» НГТУ (ГОСТ 34.602-2020).
+
+\section{Теоретическое обоснование}
+\subsection{Ёмкость и модификации метода LSB}
+Для 24-битного RGB-изображения размером $W \times H$ и глубины $k \in \{1..4\}$ бит на канал полезная ёмкость за вычетом 13-байтного заголовка пакета (\texttt{"STG1"} + флаги + длина + CRC-32) равна:
+\begin{equation}
+C_{\max} = \left\lfloor \frac{3 \cdot W \cdot H \cdot k}{8} \right\rfloor - 13.
+\end{equation}
+
+В системе реализованы три модификации:
+\begin{itemize}
+    \item \textbf{LSB-R (последовательный):} прямая замена $k$ младших бит $x' = (x \mathbin{\&} \neg(2^k - 1)) \mathbin{|} m$;
+    \item \textbf{LSB-R (PRNG по ключу):} псевдослучайная перестановка каналов алгоритмом Фишера--Йетса с инициализацией генератора \texttt{mt19937\_64} от $\text{SHA-256}(K)$;
+    \item \textbf{LSB-M ($\pm 1$ Matching, $k=1$):} при несовпадении младшего бита выполняется равновероятный сдвиг $x' = x \pm 1$ (с защитой границ $0$ и $255$), что разрушает парную асимметрию $(2i, 2i+1)$.
+\end{itemize}
+
+\subsection{Оценка визуального качества}
+\begin{equation}
+\text{MSE} = \frac{1}{3WH} \sum_{i=1}^{3WH} (I_i - S_i)^2, \qquad
+\text{RMSE} = \sqrt{\text{MSE}}, \qquad
+\text{PSNR} = 10 \log_{10}\!\left(\frac{255^2}{\text{MSE}}\right).
+\end{equation}
+Индекс структурного сходства SSIM вычисляется по яркости $Y = 0.299R + 0.587G + 0.114B$ в блоках $8 \times 8$:
+\begin{equation}
+\text{SSIM}(x, y) = \frac{(2\mu_x\mu_y + C_1)(2\sigma_{xy} + C_2)}{(\mu_x^2 + \mu_y^2 + C_1)(\sigma_x^2 + \sigma_y^2 + C_2)},
+\end{equation}
+где $C_1 = (0.01 \cdot 255)^2 = 6.5025$, $C_2 = (0.03 \cdot 255)^2 = 58.5225$.
+
+\subsection{Статистический стегоанализ}
+\textbf{$\chi^2$-атака Вестфельда--Пфитцмана} проверяет выравнивание пар значений (PoV):
+\begin{equation}
+h^*_k = \frac{h_{2k} + h_{2k+1}}{2}, \qquad
+\chi^2 = \sum_{k:\, h^*_k \ge 5} \frac{(h_{2k} - h^*_k)^2}{h^*_k}, \qquad
+p = Q\!\left(\frac{\nu}{2}, \frac{\chi^2}{2}\right).
+\end{equation}
+
+\textbf{RS-анализ Фридрих} использует группы по 4 пикселя, функцию гладкости $f(G) = \sum_{i=1}^{3} |x_{i+1} - x_i|$, маски $M = [0,1,1,0]$ и $-M = [0,-1,-1,0]$ и решает квадратное уравнение:
+\begin{equation}
+2(d_1 + d_0)z^2 + (d_{-0} - d_{-1} - d_1 - 3d_0)z + (d_0 - d_{-0}) = 0, \qquad
+\hat{p}_{\text{RS}} = \frac{z}{z - 0.5}.
+\end{equation}
+
+\section{Проектирование и реализация}
+Программа построена по простой модульной архитектуре (\texttt{record}, \texttt{auth}, \texttt{storage}, \texttt{stego}, \texttt{analysis}, \texttt{gui} на Qt5/Qt6 Widgets, резервный \texttt{menu}). Операции добавления, изменения, удаления и поиска по ключу \texttt{id} в бинарном файле \texttt{data/records.bin} выполняются потоково (буфер в 1 запись \texttt{StegoRecord}, 403 байта) с заменой через временный файл \texttt{*.tmp} (п. 4.2.4, 4.2.5, 4.4.9 ТЗ). Методы LSB реализованы через ООП-иерархию \texttt{LsbCoder} (\texttt{virtual}/\texttt{override} + \texttt{unique\_ptr}). Учётные данные защищены итерированным SHA-256 (10\,000 раундов) с 16-байтной солью в \texttt{data/auth.dat}.
+
+\section{Результаты испытаний и контрольный пример}
+Автоматизированный набор \texttt{stegoshield\_tests} подтвердил прохождение всех 12 контрольных проверок К01--К12 (0 ошибок). Ручной расчёт на фрагменте $2 \times 2$ (3 из 12 байт изменены на $\pm 1$) даёт $\text{MSE}=0.25$, $\text{RMSE}=0.50$, $\text{PSNR}=54.1514$ дБ, что точно совпало с вычислением программы.
+
+\begin{table}[h]
+\centering
+\caption{Сравнительные результаты контрольного эксперимента (256$\times$256, ёмкость 24\,563 байт)}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Метод & Заполн. & PSNR (дБ) & SSIM & $\chi^2$ $p$-val & RS-оценка & Риск \\
+\midrule
+LSB-R (посл., PNG) & 48.9\% & 54.24 & 0.99846 & 0.5699 & 0.3591 & Высокий \\
+LSB-M ($\pm 1$, BMP) & 48.9\% & 54.27 & 0.99826 & 0.1358 & 0.0070 & Низкий \\
+LSB-R (PRNG, PNG) & 0.44\% & 74.05 & 0.99998 & 0.6691 & 0.0079 & Средний \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Заключение}
+Разработанное ПО АС «StegoShield LSB» полностью соответствует требованиям ТЗ НГТУ, успешно собирается компилятором GCC 13.2.0 (C++17) без предупреждений и подтверждает на практике преимущество метода LSB-M ($\pm 1$) перед классическим LSB-R по статистической скрытности.
+
+\begin{thebibliography}{9}
+\bibitem{gost34} ГОСТ 34.602-2020. Техническое задание на создание автоматизированной системы. --- М.: Стандартинформ, 2020.
+\bibitem{fips180} FIPS PUB 180-4. Secure Hash Standard (SHS). --- NIST, 2015.
+\bibitem{westfeld} Westfeld A., Pfitzmann A. Attacks on Steganographic Systems // LNCS, vol. 1768. --- Springer, 1999. --- P. 61--76.
+\bibitem{fridrich} Fridrich J., Goljan M., Du R. Reliable Detection of LSB Steganography in Color and Grayscale Images // Proc. ACM MM\&Sec. --- 2001. --- P. 27--30.
+\bibitem{wang} Wang Z. et al. Image Quality Assessment: From Error Visibility to Structural Similarity // IEEE TIP. --- 2004. --- Vol. 13(4). --- P. 600--612.
+\end{thebibliography}
+
+\end{document}

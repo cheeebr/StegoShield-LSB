@@ -1,0 +1,23 @@
+# Сборочные артефакты и объектные файлы
+build/
+*.exe
+*.o
+*.obj
+*.tmp
+
+# Временные файлы Word и тестовой песочницы
+~$*.docx
+data/test_sandbox/
+data/auth.dat
+data/records.bin
+data/selected.bin
+data/last_*.png
+data/test_*.png
+data/test_*.bmp
+
+# Файлы IDE и Python-кэш
+.vscode/
+.idea/
+CMakeUserPresets.json
+__pycache__/
+*.pyc
