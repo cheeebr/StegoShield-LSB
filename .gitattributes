@@ -1,2 +1,4 @@
 *.sh text eol=lf
 Makefile text eol=lf
+scripts/* linguist-vendored
+third_party/* linguist-vendored
