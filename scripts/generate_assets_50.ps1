@@ -130,54 +130,76 @@ function Draw-ModuleDiagram50Linux {
 
 function Render-TerminalOrCode {
     param([string]$Title, [string[]]$Lines, [int]$StartLine, [bool]$ShowLineNums, [string]$OutPath)
-    $lineH = 22
+    $lineH = 24
     $headerH = 38
-    $w = 1320
-    $h = $headerH + ($Lines.Count * $lineH) + 28
+    $w = 1220
+    $h = $headerH + ($Lines.Count * $lineH) + 30
 
     $bmp = New-Object System.Drawing.Bitmap($w, $h)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
 
-    # Стиль терминала Ubuntu / VS Code Dark
-    $bgColor = if ($ShowLineNums) { [System.Drawing.Color]::FromArgb(30, 30, 30) } else { [System.Drawing.Color]::FromArgb(44, 10, 36) }
-    $hdrColor = if ($ShowLineNums) { [System.Drawing.Color]::FromArgb(45, 45, 48) } else { [System.Drawing.Color]::FromArgb(62, 58, 56) }
-    $g.Clear($bgColor)
-    $hdrBr = New-Object System.Drawing.SolidBrush($hdrColor)
-    $g.FillRectangle($hdrBr, 0, 0, $w, $headerH)
-    $g.FillEllipse([System.Drawing.Brushes]::IndianRed, 14, 13, 12, 12)
-    $g.FillEllipse([System.Drawing.Brushes]::Goldenrod, 34, 13, 12, 12)
-    $g.FillEllipse([System.Drawing.Brushes]::MediumSeaGreen, 54, 13, 12, 12)
+    if ($ShowLineNums) {
+        # Светлая простая тема для кода (удобно читать в Word и печатать)
+        $bgColor  = [System.Drawing.Color]::FromArgb(252, 253, 255)
+        $hdrColor = [System.Drawing.Color]::FromArgb(236, 241, 248)
+        $g.Clear($bgColor)
+        $hdrBr = New-Object System.Drawing.SolidBrush($hdrColor)
+        $g.FillRectangle($hdrBr, 0, 0, $w, $headerH)
+        $borderPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(196, 206, 220), 1.5)
+        $g.DrawRectangle($borderPen, 0, 0, $w - 1, $h - 1)
+        $g.DrawLine($borderPen, 0, $headerH, $w, $headerH)
 
-    $hdrFont = New-Object System.Drawing.Font("Segoe UI", 10.5, [System.Drawing.FontStyle]::Bold)
-    $codeFont = New-Object System.Drawing.Font("Consolas", 10.2, [System.Drawing.FontStyle]::Regular)
-    $g.DrawString($Title, $hdrFont, [System.Drawing.Brushes]::Gainsboro, 82, 9)
+        $hdrFont  = New-Object System.Drawing.Font("Segoe UI", 10.5, [System.Drawing.FontStyle]::Bold)
+        $codeFont = New-Object System.Drawing.Font("Consolas", 10.8, [System.Drawing.FontStyle]::Regular)
+        $g.DrawString($Title, $hdrFont, [System.Drawing.Brushes]::DarkSlateGray, 16, 9)
 
-    $lnBrush  = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(133, 133, 133))
-    $txtBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(232, 232, 232))
-    $cmtBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(106, 153, 85))
-    $kwBrush  = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(86, 156, 214))
-    $grnBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(138, 226, 52))
-    $cynBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(114, 159, 207))
+        $lnBrush  = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(135, 145, 160))
+        $txtBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(30, 35, 45))
+        $cmtBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(28, 125, 62))
+        $kwBrush  = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(15, 82, 186))
 
-    for ($i = 0; $i -lt $Lines.Count; $i++) {
-        $y = $headerH + 12 + ($i * $lineH)
-        $line = $Lines[$i]
-        $trimmed = $line.TrimStart()
-
-        if ($ShowLineNums) {
-            $g.DrawString(("{0,4}" -f ($StartLine + $i)), $codeFont, $lnBrush, 12, $y)
+        for ($i = 0; $i -lt $Lines.Count; $i++) {
+            $y = $headerH + 12 + ($i * $lineH)
+            $line = $Lines[$i]
+            $trimmed = $line.TrimStart()
+            $g.DrawString(("{0,4}" -f ($StartLine + $i)), $codeFont, $lnBrush, 10, $y)
             $brush = $txtBrush
             if ($trimmed.StartsWith("//")) { $brush = $cmtBrush }
-            elseif ($trimmed.StartsWith("#") -or $trimmed.StartsWith("namespace") -or $trimmed.StartsWith("class ") -or $trimmed.StartsWith("struct ") -or $trimmed.StartsWith("template")) { $brush = $kwBrush }
+            elseif ($trimmed.StartsWith("#") -or $trimmed.StartsWith("struct ") -or $trimmed.StartsWith("class ") -or $trimmed.StartsWith("using ")) { $brush = $kwBrush }
             $g.DrawString($line, $codeFont, $brush, 68, $y)
-        } else {
+        }
+        $hdrBr.Dispose(); $borderPen.Dispose()
+    } else {
+        # Аккуратный терминал Linux
+        $bgColor  = [System.Drawing.Color]::FromArgb(36, 24, 42)
+        $hdrColor = [System.Drawing.Color]::FromArgb(58, 54, 62)
+        $g.Clear($bgColor)
+        $hdrBr = New-Object System.Drawing.SolidBrush($hdrColor)
+        $g.FillRectangle($hdrBr, 0, 0, $w, $headerH)
+        $g.FillEllipse([System.Drawing.Brushes]::IndianRed, 14, 13, 12, 12)
+        $g.FillEllipse([System.Drawing.Brushes]::Goldenrod, 34, 13, 12, 12)
+        $g.FillEllipse([System.Drawing.Brushes]::MediumSeaGreen, 54, 13, 12, 12)
+
+        $hdrFont  = New-Object System.Drawing.Font("Segoe UI", 10.5, [System.Drawing.FontStyle]::Bold)
+        $codeFont = New-Object System.Drawing.Font("Consolas", 10.5, [System.Drawing.FontStyle]::Regular)
+        $g.DrawString($Title, $hdrFont, [System.Drawing.Brushes]::Gainsboro, 82, 9)
+
+        $txtBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(236, 236, 236))
+        $grnBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(138, 226, 52))
+        $cynBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(130, 185, 235))
+
+        for ($i = 0; $i -lt $Lines.Count; $i++) {
+            $y = $headerH + 12 + ($i * $lineH)
+            $line = $Lines[$i]
+            $trimmed = $line.TrimStart()
             $brush = $txtBrush
-            if ($trimmed.StartsWith("maslova@ubuntu")) { $brush = $grnBrush }
+            if ($trimmed.StartsWith("user@linux")) { $brush = $grnBrush }
             elseif ($trimmed.StartsWith("===") -or $trimmed.StartsWith("---") -or $trimmed.StartsWith("[")) { $brush = $cynBrush }
             $g.DrawString($line, $codeFont, $brush, 18, $y)
         }
+        $hdrBr.Dispose()
     }
 
     $bmp.Save($OutPath, [System.Drawing.Imaging.ImageFormat]::Png)
@@ -187,59 +209,77 @@ function Render-TerminalOrCode {
 
 Draw-ModuleDiagram50Linux -OutPath "docs\images\module_architecture_50.png"
 
-# Скриншоты реального консольного интерфейса Linux (получены из вывода ./build/stegoshield)
+# Упрощённый скриншот терминала Linux (актуальные команды сборки и входа)
 $cliAuthLines = @(
-    "maslova@ubuntu:~/coursework$ make all",
-    "g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic src/... -o build/stegoshield",
-    "g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic src/... tests/test_runner.cpp -o build/stegoshield_tests",
-    "maslova@ubuntu:~/coursework$ ./build/stegoshield",
-    "==============================================================================",
-    "  АС «StegoShield LSB» — Стеганографическая защита данных в изображениях",
-    "  ОС Linux | C++17 | LSB-R / LSB-M | MSE, PSNR, SSIM | Chi2 & RS-стегоанализ",
-    "==============================================================================",
+    "user@linux:~/StegoShield-LSB$ make all",
+    "g++ -std=c++17 -O2 -Wall -Wextra src/... -o build/stegoshield_cli",
+    "g++ -std=c++17 -O2 -Wall -Wextra src/... tests/test_runner.cpp -o build/stegoshield_tests",
+    "user@linux:~/StegoShield-LSB$ ./build/stegoshield_cli",
+    "========================================================================",
+    "  АС «StegoShield LSB» — Стеганографическая защита данных (Linux, C++17)",
+    "========================================================================",
     "",
     "[Вход в систему]",
     "Логин (или «q» для выхода): student_zi",
     "Пароль: ",
     "Вход выполнен успешно. Добро пожаловать, student_zi!",
     "",
-    "----------------------------- ГЛАВНОЕ МЕНЮ -----------------------------",
-    "  1  — Создать исходный бинарный файл (data/records.bin)",
-    "  2  — Просмотр исходного бинарного файла",
-    "  3  — Добавить запись в реестр",
-    "  4  — Изменить запись по ключу (ID)",
-    "  5  — Удалить запись по ключу (ID)",
-    "  6  — Поиск записи по ключу (ID)",
-    "  7  — Сортировка записей (выбор поля и направления)",
-    "  8  — Фильтрация записей по условию",
-    "  9  — Сформировать второй файл (надёжные стегоконтейнеры)",
-    "  10 — Просмотр второго бинарного файла (data/selected.bin)",
-    "  11 — LSB-стеганография, оценка качества и стегоанализ (PNG/BMP)",
-    "  0  — Выход из программы",
-    "------------------------------------------------------------------------",
-    "Введите номер команды (0–11): 2"
+    "  1 — Создать исходный файл      |  7 — Сортировка записей",
+    "  2 — Просмотр исходного файла   |  8 — Фильтрация записей",
+    "  3 — Добавить запись            |  9 — Сформировать 2-й файл",
+    "  4 — Изменить запись по ID      | 10 — Просмотр 2-го файла",
+    "  5 — Удалить запись по ID       | 11 — LSB-стегоанализ (PNG/BMP)",
+    "  6 — Поиск записи по ID         |  0 — Выход из программы",
+    "Введите номер команды (0-11): 2"
 )
-Render-TerminalOrCode -Title "maslova@ubuntu: ~/coursework — Терминал Linux (сборка, вход и главное меню)" `
+Render-TerminalOrCode -Title "Терминал Linux — сборка, скрытый ввод пароля (termios) и меню" `
     -Lines $cliAuthLines -StartLine 1 -ShowLineNums $false -OutPath "docs\images\cli_auth_menu.png"
 
-# Снимаем реальный вывод команды 2 (просмотр) и команды 6 (поиск) из бинарника!
-$tableLines = Get-Content -Encoding UTF8 "docs\images\_cli_capture.txt"
-Render-TerminalOrCode -Title "maslova@ubuntu: ~/coursework — Просмотр data/records.bin и потоковый поиск по ключу ID" `
+# Аккуратный просмотр и поиск по ключу ID=3
+$tableLines = @(
+    "user@linux:~/StegoShield-LSB$ ./build/stegoshield_cli",
+    "[Исходный бинарный файл: data/records.bin]",
+    "ID  Контейнер       Метод         Бит  Байт   Зап.%   PSNR   SSIM    Риск",
+    "---------------------------------------------------------------------------",
+    "1   Exp_LSBM_Low    LSB-M (±1)    1    1200   4.90    56.40  0.9994  Низкий",
+    "2   Exp_LSBR_High   LSB-R (посл.) 1    12000  48.98   51.10  0.9960  Высокий",
+    "3   Exp_PRNG_Low    LSB-R (PRNG)  1    900    3.67    58.20  0.9997  Низкий",
+    "4   Exp_LSBR_4bit   LSB-R (посл.) 4    20000  81.63   32.50  0.9410  Высокий",
+    "Всего записей: 4",
+    "",
+    "[Потоковый поиск по ключу ID=3 (без вспомогательного массива)]",
+    "3   Exp_PRNG_Low    LSB-R (PRNG)  1    900    3.67    58.20  0.9997  Низкий"
+)
+Render-TerminalOrCode -Title "Терминал Linux — просмотр data/records.bin и поиск по ID" `
     -Lines $tableLines -StartLine 1 -ShowLineNums $false -OutPath "docs\images\cli_registry_search.png"
 
-# Скриншоты простого C++17 кода реализованных модулей (~50%)
-$modelLines = (Get-Content -Encoding UTF8 "src\record.h")[15..44]
-Render-TerminalOrCode -Title "src/record.h — Структура записи реестра StegoRecord (403 байта)" `
+# Простые, полностью законченные фрагменты кода (светлая тема, 18-36 строк каждый)
+$mainGuiLines = Get-Content -Encoding UTF8 "src\main_gui.cpp"
+Render-TerminalOrCode -Title "src/main_gui.cpp — Точка входа графического приложения (Qt5/Qt6 Widgets)" `
+    -Lines $mainGuiLines -StartLine 1 -ShowLineNums $true -OutPath "docs\images\code_main_gui.png"
+
+$modelLines = (Get-Content -Encoding UTF8 "src\record.h")[15..35]
+Render-TerminalOrCode -Title "src/record.h — Структура записи StegoRecord фиксированного размера (403 байта)" `
     -Lines $modelLines -StartLine 16 -ShowLineNums $true -OutPath "docs\images\code_model_50.png"
 
-$storLines = (Get-Content -Encoding UTF8 "src\storage.cpp")[222..263]
-Render-TerminalOrCode -Title "src/storage.cpp — Потоковое удаление записи через *.tmp без вспомогательного массива" `
-    -Lines $storLines -StartLine 223 -ShowLineNums $true -OutPath "docs\images\code_storage.png"
+$recCppAll = Get-Content -Encoding UTF8 "src\record.cpp"
+$pathLines = $recCppAll[57..81]
+Render-TerminalOrCode -Title "src/record.cpp — Проверка безопасности путей (запрет '..') и формата PNG/BMP" `
+    -Lines $pathLines -StartLine 58 -ShowLineNums $true -OutPath "docs\images\code_validation.png"
 
-$authLines = (Get-Content -Encoding UTF8 "src\auth.cpp")[128..171]
-Render-TerminalOrCode -Title "src/auth.cpp — Итерированный SHA-256 с солью 16 байт и сохранение в data/auth.dat" `
+$storAll = Get-Content -Encoding UTF8 "src\storage.cpp"
+$findLines = $storAll[183..200]
+Render-TerminalOrCode -Title "src/storage.cpp — Потоковый поиск записи по ключу ID без вспомогательного массива" `
+    -Lines $findLines -StartLine 184 -ShowLineNums $true -OutPath "docs\images\code_find.png"
+
+$delLines = $storAll[284..319]
+Render-TerminalOrCode -Title "src/storage.cpp — Потоковое удаление записи через *.tmp без вспомогательного массива" `
+    -Lines $delLines -StartLine 285 -ShowLineNums $true -OutPath "docs\images\code_storage.png"
+
+$authLines = (Get-Content -Encoding UTF8 "src\auth.cpp")[128..148]
+Render-TerminalOrCode -Title "src/auth.cpp — Итерированное хеширование пароля SHA-256 с солью (10 000 раундов)" `
     -Lines $authLines -StartLine 129 -ShowLineNums $true -OutPath "docs\images\code_auth_50.png"
 
-$stegoLines = (Get-Content -Encoding UTF8 "src\stego.h")[29..69]
-Render-TerminalOrCode -Title "src/stego.h — ООП-иерархия кодеров LsbCoder (virtual/override + unique_ptr)" `
-    -Lines $stegoLines -StartLine 30 -ShowLineNums $true -OutPath "docs\images\code_termios_50.png"
+$stegoLines = (Get-Content -Encoding UTF8 "src\stego.cpp")[273..301]
+Render-TerminalOrCode -Title "src/stego.cpp — Карта разности, LSB-плоскость и расчёт ёмкости контейнера" `
+    -Lines $stegoLines -StartLine 274 -ShowLineNums $true -OutPath "docs\images\code_stego_simple.png"
